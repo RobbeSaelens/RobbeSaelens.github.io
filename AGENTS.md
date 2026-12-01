@@ -212,6 +212,22 @@ deployed (a plain `POST /chat`, see the `status-worker` README) to check the ans
   CardSwap needs gsap, the site's one animation library: only the tools page's chunk loads
   it. Prefer the Vue Bits effects without dependencies; a new one has to earn its weight.
 
+  One effect comes from React Bits (https://reactbits.dev), the same author's React
+  library, because it is not in Vue Bits: `LineSpiral`, the tunnel behind the splash
+  screen, which Robbe asked for. It is ported to a plain module
+  (`src/intro/lineSpiral.ts`, shaders unchanged, each site change marked in it) and used
+  by `src/intro.ts`, not by a component: the splash is decided before first paint, in
+  `index.html`, and Vue mounts long after it. It takes over only with a real GPU
+  (`gpu.ts`), WebGL2 and a first frame within 600 ms; otherwise the plain splash stays
+  and ends after its own second, as before. While it runs the page counts as covered
+  (`covered.ts`), so the background and the hero's sweep hold still. It ends on a click,
+  a tap or a key — a wave of light down the tunnel (`burst()`), then the page blends
+  through it as the tunnel rushes past (`html.intro-spiral.intro-done` in `index.html`) —
+  and by itself after about two and a half seconds; then the canvas is removed and its
+  context given back. Its tests are `tests/intro.spec.ts`, which needs a user agent of
+  its own: the splash never plays for a headless browser. Every other spec sets
+  `intro-seen`, so it never sees the splash.
+
   Rules they all follow: the real text, numbers and images stay in the prerendered HTML
   and are what screen readers get (the effect copies are `aria-hidden`); nothing plays with
   reduced motion; the pointer effects (magnet, glow, glare, ripples) need a mouse
@@ -385,7 +401,8 @@ deployed (a plain `POST /chat`, see the `status-worker` README) to check the ans
     mobile menu, lightbox) take a little longer.
   - Page entrances (`.hero-in`, `.reveal`, `styles.css`) rise in 0.5 s, 60 ms apart (`--i`),
     so a page is complete within about a second; they play on every page view, so keep
-    them short. The intro (`index.html`) plays once per session and lasts a second. The
+    them short. The splash (`index.html`) plays once per session, on the home page only:
+    a second without the tunnel behind it, about two and a half with it (below). The
     project slides (`Projects.vue`, the MacBook's turn and lid) are the one slow, showy
     move, and only on click, swipe and wheel: the arrow keys page in a quarter of a second.
     The tools page's decks of captures (CardSwap) move as slowly, and by themselves only once:

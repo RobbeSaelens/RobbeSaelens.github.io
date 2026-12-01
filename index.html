@@ -4,7 +4,10 @@
     <meta charset="UTF-8" />
     <!-- resizes-content: on Android the keyboard shrinks the layout, so the chat sheet
          (dvh) stays above it -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content"
+    />
 
     <!-- Title, description, canonical, Open Graph, Twitter and JSON-LD are all
          managed centrally in src/App.vue (via unhead) so that the prerendered
@@ -21,7 +24,6 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
     <link rel="stylesheet" href="/styles.css" />
-
 
     <script>
       // Apply theme before first paint to prevent flash
@@ -64,10 +66,28 @@
           return
         }
         root.classList.add('intro-play')
-        // About a second: a greeting, not a wait (the page behind is already there)
-        window.__introTimer = setTimeout(function () {
-          root.classList.add('intro-done')
-        }, 1000)
+        // Any click, tap or key ends it. `skip` is what they call: src/intro.ts replaces
+        // it once the spiral behind the splash is really drawing, so a click sends a wave
+        // down the tunnel first and the page blends through it.
+        var tap = function () {
+          window.__intro.skip()
+        }
+        window.__intro = {
+          end: function () {
+            clearTimeout(window.__introTimer)
+            root.classList.add('intro-done')
+            removeEventListener('pointerdown', tap)
+            removeEventListener('keydown', tap)
+          },
+          skip: function () {
+            window.__intro.end()
+          },
+        }
+        addEventListener('pointerdown', tap)
+        addEventListener('keydown', tap)
+        // About a second: a greeting, not a wait (the page behind is already there).
+        // With the spiral it waits for the tunnel instead (src/intro.ts).
+        window.__introTimer = setTimeout(window.__intro.end, 1000)
       })()
     </script>
     <style>
@@ -84,7 +104,8 @@
         padding: 1.5rem;
         background: #f6f6f6;
         color: #134e4a;
-        font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'JetBrains Mono', ui-monospace, monospace;
+        font-family:
+          'SF Mono', 'Cascadia Code', 'Fira Code', 'JetBrains Mono', ui-monospace, monospace;
         transition:
           opacity 0.4s ease,
           transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
@@ -100,14 +121,67 @@
         visibility: hidden;
         pointer-events: none;
       }
+      /* The tunnel behind the splash (LineSpiral, through src/intro.ts). It stays empty
+         and invisible unless it really draws: then <html> gets `intro-spiral`. */
+      #intro-spiral {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        pointer-events: none;
+        transition:
+          opacity 0.6s ease,
+          transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      html.intro-spiral #intro-spiral {
+        opacity: 1;
+      }
+      #intro-spiral canvas {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
       .intro-box {
+        position: relative;
         width: min(22rem, 100%);
       }
+      /* Over the tunnel the terminal lines need ground of their own to stay readable */
+      html.intro-spiral .intro-box::before {
+        content: '';
+        position: absolute;
+        inset: -2.5rem -3rem;
+        z-index: -1;
+        background: radial-gradient(closest-side, #f6f6f6 55%, rgba(246, 246, 246, 0));
+      }
+      html.dark.intro-spiral .intro-box::before {
+        background: radial-gradient(closest-side, #222222 55%, rgba(34, 34, 34, 0));
+      }
+      /* The blend: the tunnel rushes past the viewer and the page is behind it. */
+      html.intro-spiral.intro-done #intro {
+        transform: none;
+        transition:
+          opacity 0.55s ease,
+          visibility 0s linear 0.6s;
+      }
+      html.intro-spiral.intro-done #intro-spiral {
+        opacity: 0;
+        transform: scale(1.6);
+      }
+      html.intro-spiral.intro-done .intro-box {
+        opacity: 0;
+        transform: scale(1.03);
+        transition:
+          opacity 0.22s ease,
+          transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      /* The whole splash: the mark over the bar that fills. Nothing else — no words, in
+         any language, and nothing to read in the moment it is up. */
       .intro-mark {
         display: block;
         height: 2.25rem;
         width: auto;
-        margin-bottom: 1.5rem;
+        margin: 0 auto 1.5rem;
         animation: intro-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
       }
       .intro-mark .i {
@@ -124,38 +198,6 @@
       /* The splash stays in the page, hidden, once it has played: stop its blink */
       html.intro-done .intro-mark .d {
         animation: none;
-      }
-      .intro-line {
-        margin: 0 0 0.45rem;
-        font-size: 0.85rem;
-        line-height: 1.5;
-        white-space: nowrap;
-        overflow: hidden;
-        opacity: 0;
-        animation: intro-line 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-      }
-      .intro-line:nth-of-type(1) {
-        animation-delay: 0.1s;
-      }
-      .intro-line:nth-of-type(2) {
-        animation-delay: 0.3s;
-      }
-      .intro-line:nth-of-type(3) {
-        animation-delay: 0.5s;
-        white-space: normal;
-        opacity: 0;
-      }
-      .intro-prompt,
-      .intro-ok {
-        color: #0d9488;
-        font-weight: 700;
-      }
-      html.dark .intro-prompt,
-      html.dark .intro-ok {
-        color: #2dd4bf;
-      }
-      .intro-muted {
-        opacity: 0.6;
       }
       .intro-bar {
         height: 2px;
@@ -174,6 +216,12 @@
       html.dark .intro-bar span {
         background: #2dd4bf;
       }
+      /* With the tunnel the splash stays about two and a half seconds, so the bar takes
+         that long to fill. Its own animation, not a longer duration: a new name starts
+         again from zero, and it picks up where the short one had got to by then. */
+      html.intro-spiral .intro-bar span {
+        animation: intro-bar-long 2.2s cubic-bezier(0.33, 0.6, 0.3, 1) both;
+      }
       @media (min-width: 768px) {
         .intro-box {
           width: 26rem;
@@ -181,10 +229,6 @@
         .intro-mark {
           height: 2.5rem;
           margin-bottom: 1.75rem;
-        }
-        .intro-line {
-          font-size: 1rem;
-          margin-bottom: 0.55rem;
         }
         .intro-bar {
           height: 3px;
@@ -206,19 +250,17 @@
           opacity: 0;
         }
       }
-      @keyframes intro-line {
-        from {
-          opacity: 0;
-          transform: translateY(6px);
-        }
-        to {
-          opacity: 1;
-          transform: none;
-        }
-      }
       @keyframes intro-bar {
         from {
           transform: scaleX(0);
+        }
+        to {
+          transform: scaleX(1);
+        }
+      }
+      @keyframes intro-bar-long {
+        from {
+          transform: scaleX(0.2);
         }
         to {
           transform: scaleX(1);
@@ -230,57 +272,21 @@
   </head>
   <body>
     <div id="intro" aria-hidden="true">
+      <div id="intro-spiral"></div>
       <div class="intro-box">
         <svg class="intro-mark" viewBox="0 0 10.22 5.26" width="70" height="36">
-          <path class="i" d="M0.01 5.11L0.01 0.15L1.25 0.15L1.25 0.71L1.43 0.71C1.5 0.51 1.63 0.36 1.79 0.27C1.97 0.18 2.16 0.13 2.39 0.13L2.99 0.13L2.99 1.25L2.37 1.25C2.05 1.25 1.79 1.34 1.58 1.51C1.37 1.68 1.27 1.94 1.27 2.29L1.27 5.11L0.01 5.11ZM5.59 5.25C4.94 5.25 4.41 5.11 4 4.83C3.59 4.55 3.34 4.15 3.25 3.63L4.41 3.33C4.46 3.56 4.54 3.75 4.65 3.88C4.75 4.01 4.89 4.11 5.05 4.17C5.22 4.22 5.4 4.25 5.59 4.25C5.88 4.25 6.1 4.2 6.24 4.1C6.38 3.99 6.45 3.86 6.45 3.71C6.45 3.56 6.38 3.44 6.25 3.36C6.12 3.27 5.9 3.2 5.61 3.15L5.33 3.1C4.98 3.03 4.67 2.94 4.38 2.83C4.09 2.71 3.86 2.55 3.69 2.34C3.52 2.13 3.43 1.87 3.43 1.54C3.43 1.05 3.61 0.67 3.97 0.41C4.33 0.14 4.8 0.01 5.39 0.01C5.94 0.01 6.4 0.13 6.77 0.38C7.14 0.63 7.38 0.95 7.49 1.35L6.32 1.71C6.27 1.46 6.16 1.28 6 1.17C5.83 1.06 5.63 1.01 5.39 1.01C5.15 1.01 4.97 1.05 4.84 1.14C4.71 1.22 4.65 1.33 4.65 1.48C4.65 1.64 4.72 1.76 4.85 1.84C4.98 1.91 5.16 1.97 5.39 2.01L5.67 2.06C6.04 2.13 6.38 2.22 6.69 2.33C6.99 2.44 7.23 2.59 7.41 2.8C7.58 3 7.67 3.27 7.67 3.62C7.67 4.14 7.48 4.54 7.11 4.83C6.73 5.11 6.22 5.25 5.59 5.25Z" />
+          <path
+            class="i"
+            d="M0.01 5.11L0.01 0.15L1.25 0.15L1.25 0.71L1.43 0.71C1.5 0.51 1.63 0.36 1.79 0.27C1.97 0.18 2.16 0.13 2.39 0.13L2.99 0.13L2.99 1.25L2.37 1.25C2.05 1.25 1.79 1.34 1.58 1.51C1.37 1.68 1.27 1.94 1.27 2.29L1.27 5.11L0.01 5.11ZM5.59 5.25C4.94 5.25 4.41 5.11 4 4.83C3.59 4.55 3.34 4.15 3.25 3.63L4.41 3.33C4.46 3.56 4.54 3.75 4.65 3.88C4.75 4.01 4.89 4.11 5.05 4.17C5.22 4.22 5.4 4.25 5.59 4.25C5.88 4.25 6.1 4.2 6.24 4.1C6.38 3.99 6.45 3.86 6.45 3.71C6.45 3.56 6.38 3.44 6.25 3.36C6.12 3.27 5.9 3.2 5.61 3.15L5.33 3.1C4.98 3.03 4.67 2.94 4.38 2.83C4.09 2.71 3.86 2.55 3.69 2.34C3.52 2.13 3.43 1.87 3.43 1.54C3.43 1.05 3.61 0.67 3.97 0.41C4.33 0.14 4.8 0.01 5.39 0.01C5.94 0.01 6.4 0.13 6.77 0.38C7.14 0.63 7.38 0.95 7.49 1.35L6.32 1.71C6.27 1.46 6.16 1.28 6 1.17C5.83 1.06 5.63 1.01 5.39 1.01C5.15 1.01 4.97 1.05 4.84 1.14C4.71 1.22 4.65 1.33 4.65 1.48C4.65 1.64 4.72 1.76 4.85 1.84C4.98 1.91 5.16 1.97 5.39 2.01L5.67 2.06C6.04 2.13 6.38 2.22 6.69 2.33C6.99 2.44 7.23 2.59 7.41 2.8C7.58 3 7.67 3.27 7.67 3.62C7.67 4.14 7.48 4.54 7.11 4.83C6.73 5.11 6.22 5.25 5.59 5.25Z"
+          />
           <rect class="d" x="8.38" y="3.27" width="1.84" height="1.84" rx="0.3" />
         </svg>
-        <p class="intro-line"><span class="intro-prompt">$</span> boot robbe-saelens</p>
-        <p class="intro-line"><span class="intro-ok">&#10003;</span> <span id="intro-step">loading projects</span></p>
-        <p class="intro-line intro-muted" id="intro-slogan"></p>
         <div class="intro-bar"><span></span></div>
       </div>
     </div>
-    <script>
-      ;(function () {
-        var root = document.documentElement
-        if (!root.classList.contains('intro-play') || root.classList.contains('intro-done')) return
-        var nl = false
-        try {
-          var saved = localStorage.getItem('app-locale')
-          nl = saved ? saved === 'nl' : /^nl\b/i.test(navigator.language)
-        } catch (e) {}
-        var slogans = nl
-          ? [
-              'Briljantie laden, één regel code tegelijk.',
-              'De magie van code, speciaal voor jou.',
-              'Gordel om, code in uitvoering.',
-              'Codedelicatessen in de maak.',
-              'Achter elke pixel zit een developer.',
-              'Pure codevreugde wordt geïnjecteerd.',
-            ]
-          : [
-              'Loading brilliance, one line of code at a time.',
-              'Unleashing the magic of code, just for you.',
-              'Buckle up, code in progress.',
-              'Cooking up code delicacies.',
-              "Behind every pixel, there's a coder's touch.",
-              'Injecting pure code joy into your experience.',
-            ]
-        document.getElementById('intro-slogan').textContent =
-          slogans[Math.floor(Math.random() * slogans.length)]
-        if (nl) document.getElementById('intro-step').textContent = 'projecten laden'
-        // Any click, tap or key skips the intro.
-        var skip = function () {
-          clearTimeout(window.__introTimer)
-          root.classList.add('intro-done')
-          removeEventListener('pointerdown', skip)
-          removeEventListener('keydown', skip)
-        }
-        addEventListener('pointerdown', skip)
-        addEventListener('keydown', skip)
-      })()
-    </script>
+    <!-- The tunnel behind the splash (LineSpiral, React Bits). It takes over only with a
+         GPU, WebGL2 and a first frame in time; otherwise the splash above is all there is. -->
+    <script type="module" src="/src/intro.ts"></script>
     <div id="app"><!--app-html--></div>
 
     <noscript>
