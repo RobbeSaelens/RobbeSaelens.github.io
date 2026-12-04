@@ -96,13 +96,19 @@ function sync() {
 function toggle() {
   const v = player.value
   if (!v) return
-  if (v.paused) {
-    auto = true
-    start()
-  } else {
+  // What the button says, not what the element happens to be doing: the browser can
+  // pause the film itself (unmuting it is one way), and the `pause` event arrives a tick
+  // later, so for that tick the live state and the button disagree. The visitor pressed
+  // "Pause", so it pauses.
+  if (playing.value) {
     // Paused by the visitor: it waits for them from now on
     auto = false
     v.pause()
+    // An already paused element fires no event, so the button would stay "Pause"
+    playing.value = false
+  } else {
+    auto = true
+    start()
   }
 }
 
